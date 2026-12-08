@@ -1,6 +1,6 @@
 {
   "name": "com.bykush.openpbr",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "displayName": "OpenPBR Realtime",
   "description": "OpenPBR-inspired URP material and migration tools",
   "unity": "6000.6",
