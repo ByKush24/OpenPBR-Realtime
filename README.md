@@ -17,3 +17,6 @@ Prototype using URP lighting, not full OpenPBR compliance. Opaque/cutout only. A
 ## Credit
 OpenPBR Realtime for Unity URP by ByKush24.
 Visible credit is appreciated, not mandatory. See NOTICE and LICENSE.
+
+## v0.1.2: packed surface maps
+Choose Separate textures, ORM (glTF: R occlusion, G roughness, B metalness), or Custom packed in the material inspector. Custom supports RGBA channel selection and independent inversion (including smoothness to roughness). Disable sRGB on packed textures. Existing per-property Auto/Enabled/Disabled modes remain available. The packed shader variant uses one surface-map sample in place of separate metalness, roughness and occlusion samples. Existing materials default to separate textures. Editor texture packing tool is not included yet. Runtime keyword and map activation must be set explicitly; auxiliary passes and Unity compilation remain unverified.
