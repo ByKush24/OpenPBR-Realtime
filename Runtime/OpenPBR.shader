@@ -2,6 +2,19 @@ Shader "ByKush/OpenPBR Realtime"
 {
  Properties
  {
+ [HideInInspector] _BaseMode("Base Mode", Float) = 0
+ [HideInInspector] _BaseActive("Base Active", Float) = 0
+ [HideInInspector] _MetalMode("Metal Mode", Float) = 0
+ [HideInInspector] _MetalActive("Metal Active", Float) = 0
+ [HideInInspector] _RoughMode("Rough Mode", Float) = 0
+ [HideInInspector] _RoughActive("Rough Active", Float) = 0
+ [HideInInspector] _NormalMode("Normal Mode", Float) = 0
+ [HideInInspector] _NormalActive("Normal Active", Float) = 0
+ [HideInInspector] _AOMode("AO Mode", Float) = 0
+ [HideInInspector] _AOActive("AO Active", Float) = 0
+ [HideInInspector] _EmissionMode("Emission Mode", Float) = 0
+ [HideInInspector] _EmissionActive("Emission Active", Float) = 0
+ [HideInInspector] _MapSchema("Map Schema", Float) = 0
  [MainTexture] _BaseMap("Base Color", 2D) = "white" {}
  [MainColor] _BaseColor("Base Color", Color) = (1,1,1,1)
  _Metallic("Metalness", Range(0,1)) = 0
@@ -9,7 +22,7 @@ Shader "ByKush/OpenPBR Realtime"
  _MetalMapWeight("Use Metalness Map", Range(0,1)) = 0
  _Roughness("Specular Roughness", Range(0,1)) = 0.5
  _RoughnessMap("Roughness (R)", 2D) = "white" {}
- [Enum(Constant,0,RoughnessR,1,MetallicAlphaSmoothness,2,BaseAlphaSmoothness,3)] _RoughnessSource("Roughness Source", Float) = 0
+ [Enum(RoughnessR,1,MetallicAlphaSmoothness,2,BaseAlphaSmoothness,3)] _RoughnessSource("Roughness Source", Float) = 0
  _SpecularIOR("Specular IOR", Range(1,2.5)) = 1.5
  _SpecularWeight("Specular Weight", Range(0,1)) = 1
  _BumpMap("Normal", 2D) = "bump" {}
@@ -68,17 +81,18 @@ Shader "ByKush/OpenPBR Realtime"
  CBUFFER_START(UnityPerMaterial)
  float4 _BaseMap_ST; half4 _BaseColor, _EmissionColor;
  half _Metallic, _MetalMapWeight, _Roughness, _RoughnessSource, _SpecularIOR, _SpecularWeight, _BumpScale, _OcclusionStrength, _ClearCoatMask, _CoatRoughness, _Cutoff;
+ half _BaseActive,_MetalActive,_RoughActive,_NormalActive,_AOActive,_EmissionActive;
  CBUFFER_END
  struct Attributes { float4 positionOS:POSITION; float3 normalOS:NORMAL; float4 tangentOS:TANGENT; float2 uv:TEXCOORD0; float2 lightmapUV:TEXCOORD1; UNITY_VERTEX_INPUT_INSTANCE_ID };
  struct Varyings { float4 positionCS:SV_POSITION; float2 uv:TEXCOORD0; float3 positionWS:TEXCOORD1; half3 normalWS:TEXCOORD2; half4 tangentWS:TEXCOORD3; DECLARE_LIGHTMAP_OR_SH(lightmapUV, vertexSH, 4); half4 fogVertex:TEXCOORD5; UNITY_VERTEX_INPUT_INSTANCE_ID UNITY_VERTEX_OUTPUT_STEREO };
  Varyings Vert(Attributes v) { Varyings o=(Varyings)0; UNITY_SETUP_INSTANCE_ID(v); UNITY_TRANSFER_INSTANCE_ID(v,o); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o); VertexPositionInputs p=GetVertexPositionInputs(v.positionOS.xyz); VertexNormalInputs n=GetVertexNormalInputs(v.normalOS,v.tangentOS); o.positionCS=p.positionCS; o.positionWS=p.positionWS; o.normalWS=n.normalWS; o.tangentWS=half4(n.tangentWS,v.tangentOS.w*GetOddNegativeScale()); o.uv=TRANSFORM_TEX(v.uv,_BaseMap); OUTPUT_LIGHTMAP_UV(v.lightmapUV,unity_LightmapST,o.lightmapUV); OUTPUT_SH(o.normalWS,o.vertexSH); o.fogVertex=half4(ComputeFogFactor(p.positionCS.z),VertexLighting(p.positionWS,n.normalWS)); return o; }
- half4 Frag(Varyings i):SV_Target { UNITY_SETUP_INSTANCE_ID(i); UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); half4 base=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv)*_BaseColor;
+ half4 Frag(Varyings i):SV_Target { UNITY_SETUP_INSTANCE_ID(i); UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); half4 base=(_BaseActive>0.5 ? SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv) : half4(1,1,1,1))*_BaseColor;
  #if defined(_ALPHATEST_ON)
  clip(base.a-_Cutoff);
  #endif
- half4 metalTex=SAMPLE_TEXTURE2D(_MetallicGlossMap,sampler_MetallicGlossMap,i.uv); half m=saturate(_Metallic*lerp(1,metalTex.r,_MetalMapWeight)); half r=_Roughness; if(_RoughnessSource>2.5) r=1-SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv).a*(1-_Roughness); else if(_RoughnessSource>1.5) r=1-metalTex.a*(1-_Roughness); else if(_RoughnessSource>0.5) r*=SAMPLE_TEXTURE2D(_RoughnessMap,sampler_RoughnessMap,i.uv).r;
+ half4 metalTex=half4(1,1,1,1); if(_MetalActive>0.5 || (_RoughActive>0.5 && _RoughnessSource>1.5 && _RoughnessSource<2.5)) metalTex=SAMPLE_TEXTURE2D(_MetallicGlossMap,sampler_MetallicGlossMap,i.uv); half m=saturate(_MetalActive>0.5 ? metalTex.r : _Metallic); half r=_Roughness; if(_RoughActive>0.5) { if(_RoughnessSource>2.5) r=1-SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv).a*(1-_Roughness); else if(_RoughnessSource>1.5) r=1-metalTex.a*(1-_Roughness); else r=SAMPLE_TEXTURE2D(_RoughnessMap,sampler_RoughnessMap,i.uv).r; }
  half f=(_SpecularIOR-1)/(_SpecularIOR+1); half f0=f*f*_SpecularWeight;
- SurfaceData s=(SurfaceData)0; s.albedo=base.rgb*(1-m); s.specular=lerp(f0.xxx,base.rgb,m); s.smoothness=1-clamp(r,0.045,1); s.normalTS=UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap,sampler_BumpMap,i.uv),_BumpScale); s.occlusion=lerp(1,SAMPLE_TEXTURE2D(_OcclusionMap,sampler_OcclusionMap,i.uv).g,_OcclusionStrength); s.emission=SAMPLE_TEXTURE2D(_EmissionMap,sampler_EmissionMap,i.uv).rgb*_EmissionColor.rgb; s.alpha=1; s.clearCoatMask=_ClearCoatMask; s.clearCoatSmoothness=1-_CoatRoughness;
+ SurfaceData s=(SurfaceData)0; s.albedo=base.rgb*(1-m); s.specular=lerp(f0.xxx,base.rgb,m); s.smoothness=1-clamp(r,0.045,1); s.normalTS=_NormalActive>0.5 ? UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap,sampler_BumpMap,i.uv),_BumpScale) : half3(0,0,1); s.occlusion=_AOActive>0.5 ? lerp(1,SAMPLE_TEXTURE2D(_OcclusionMap,sampler_OcclusionMap,i.uv).g,_OcclusionStrength) : 1; s.emission=(_EmissionActive>0.5 ? SAMPLE_TEXTURE2D(_EmissionMap,sampler_EmissionMap,i.uv).rgb : half3(1,1,1))*_EmissionColor.rgb; s.alpha=1; s.clearCoatMask=_ClearCoatMask; s.clearCoatSmoothness=1-_CoatRoughness;
  InputData d=(InputData)0; d.positionWS=i.positionWS; d.positionCS=i.positionCS; half3 n=normalize(i.normalWS); half3 t=normalize(i.tangentWS.xyz); d.normalWS=NormalizeNormalPerPixel(TransformTangentToWorld(s.normalTS,half3x3(t,cross(n,t)*i.tangentWS.w,n))); d.viewDirectionWS=GetWorldSpaceNormalizeViewDir(i.positionWS);
  #if defined(_MAIN_LIGHT_SHADOWS_SCREEN)
  d.shadowCoord=ComputeScreenPos(TransformWorldToHClip(i.positionWS));
