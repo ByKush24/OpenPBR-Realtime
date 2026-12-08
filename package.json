@@ -1,0 +1,1 @@
+{"name":"com.bykush.openpbr","version":"0.1.0","displayName":"OpenPBR Realtime Prototype","description":"OpenPBR-inspired URP material and migration tools","unity":"6000.6","dependencies":{"com.unity.render-pipelines.universal":"17.6.0"}}

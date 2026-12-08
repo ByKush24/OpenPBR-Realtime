@@ -1,2 +1,4 @@
-# OpenPBR-Realtime
-Real-time OpenPBR material system for Unity URP
+# OpenPBR Realtime 0.1.0
+Extract the zip, then Unity Package Manager > + > Add package from disk > select package.json. Select a material in Project, then Tools > OpenPBR > Convert Selected Materials (Copies). Assign the new material manually to a test object. Originals remain unchanged.
+
+Prototype, not full OpenPBR. Uses URP's existing GGX lighting, specular workflow and coat with an IOR-derived F0 and roughness inputs. No anisotropy, sheen, transmission, subsurface, thin film, or hybrid reflections yet. Opaque and cutout only. Autodesk mappings are heuristic; check source shader property names, roughness map and metal map. Shared UV transform; no independent map tiling. Stock auxiliary passes reused, so depth normals, baked meta output and SRP Batcher compatibility need validation. No Unity editor/compiler available here; URP 17.6 API compatibility is unverified. Test forward and deferred renderer modes, lighting, shadows, normals, and material conversion before production use. If compile errors occur send full Console errors. No external reference implementation copied.
