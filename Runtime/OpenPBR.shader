@@ -129,8 +129,57 @@ Shader "ByKush/OpenPBR Realtime"
  ENDHLSL
  }
  UsePass "Universal Render Pipeline/Lit/ShadowCaster"
- UsePass "Universal Render Pipeline/Lit/DepthOnly"
- UsePass "Universal Render Pipeline/Lit/DepthNormals"
+ Pass
+ {
+ Name "DepthOnly" Tags { "LightMode"="DepthOnly" }
+ Cull [_Cull] ZWrite On ColorMask R
+ HLSLPROGRAM
+ #pragma target 4.5
+ #pragma vertex Vert
+ #pragma fragment DepthFrag
+ #pragma shader_feature_local_fragment _ALPHATEST_ON
+ #pragma multi_compile_instancing
+ #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+ #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+ #include "OpenPBRSurface.hlsl"
+ half4 DepthFrag(Varyings i):SV_Target { UNITY_SETUP_INSTANCE_ID(i);
+ #if defined(_ALPHATEST_ON)
+ half alpha=(_BaseActive>0.5?SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv).a:1)*_BaseColor.a;
+ clip(alpha-_Cutoff);
+ #endif
+ return i.positionCS.z;
+ }
+ ENDHLSL
+ }
+ Pass
+ {
+ Name "DepthNormals" Tags { "LightMode"="DepthNormals" }
+ Cull [_Cull] ZWrite On
+ HLSLPROGRAM
+ #pragma target 4.5
+ #pragma vertex Vert
+ #pragma fragment NormalFrag
+ #pragma shader_feature_local_fragment _ALPHATEST_ON
+ #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+ #pragma multi_compile_instancing
+ #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+ #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+ #include "OpenPBRSurface.hlsl"
+ half4 NormalFrag(Varyings i):SV_Target { UNITY_SETUP_INSTANCE_ID(i);
+ #if defined(_ALPHATEST_ON)
+ clip((_BaseActive>0.5?SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv).a:1)*_BaseColor.a-_Cutoff);
+ #endif
+ half3 n=normalize(i.normalWS); half3 t=normalize(i.tangentWS.xyz);
+ half3 ts=_NormalActive>0.5?UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap,sampler_BumpMap,i.uv),_BumpScale):half3(0,0,1);
+ n=NormalizeNormalPerPixel(TransformTangentToWorld(ts,half3x3(t,cross(n,t)*i.tangentWS.w,n)));
+ #if defined(_GBUFFER_NORMALS_OCT)
+ return half4(PackFloat2To888(saturate(PackNormalOctQuadEncode(n)*0.5+0.5)),0);
+ #else
+ return half4(n,0);
+ #endif
+ }
+ ENDHLSL
+ }
  UsePass "Universal Render Pipeline/Lit/Meta"
  }
  FallBack Off
