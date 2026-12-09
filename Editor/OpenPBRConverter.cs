@@ -195,7 +195,7 @@ public static class OpenPBRConverter
                             skipped++; continue;
                         }
                     }
-                    b.name = a.name;
+                    b.name = Path.GetFileNameWithoutExtension(AssetDatabase.GetAssetPath(a));
                     b.hideFlags = a.hideFlags;
                     Undo.RegisterCompleteObjectUndo(a,"Convert Material to OpenPBR");
                     EditorUtility.CopySerialized(b,a);
