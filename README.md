@@ -6,13 +6,18 @@ An experimental OpenPBR-inspired real-time material shader and converter by ByKu
 Unity 6000.6 / URP 17.6: Package Manager > Add package from git URL:
 https://github.com/ByKush24/OpenPBR-Realtime.git
 
-Remove any existing embedded copy first. For existing materials use Tools > OpenPBR > Refresh All Material Map Modes. Convert selected URP Lit or Autodesk Interactive materials via Tools > OpenPBR > Convert Selected Materials (Copies).
+Remove any existing embedded copy first. For existing materials use Tools > OpenPBR > Refresh All Material Map Modes. Convert selected URP Lit or Autodesk Interactive materials via Tools > OpenPBR:
+
+- **Convert Selected Materials (Copies):** creates separate material assets without changing originals or renderer assignments.
+- **Convert Selected Materials (In Place):** updates writable standalone `.mat` assets, preserving their asset GUID and existing renderer/prefab references. Renames use AssetDatabase; material edits are registered with Undo, but file renames may require manual reversal.
+
+Both modes replace standalone URP/HDRP name tokens with OpenPBR, or append `_OpenPBR` if no pipeline token is present. Existing OpenPBR tokens are not given a redundant suffix. Name collisions use Unity’s unique asset naming. HDRP naming support does not imply HDRP shader conversion support.
 
 ## v0.1.1
 Auto, Enabled and Disabled map modes; absolute separate metalness and roughness maps; collapsible inspector. Auto detection is editor-side. Runtime assignments require explicit activation.
 
 ## Limitations
-Prototype using URP lighting, not full OpenPBR compliance. Opaque/cutout only. Autodesk mapping is heuristic. Shared UV transform. Stock auxiliary passes may not respect map overrides. Unity compilation and SRP Batcher compatibility remain unverified. Advanced lobes and hybrid reflections are not implemented.
+Prototype using URP lighting, not full OpenPBR compliance. Opaque/cutout only. Autodesk mapping is heuristic. Independent surface-map UV transforms. Stock auxiliary passes may not respect map overrides. Unity compilation and SRP Batcher compatibility remain unverified. Advanced lobes and hybrid reflections are not implemented.
 
 ## Credit
 OpenPBR Realtime for Unity URP by ByKush24.
