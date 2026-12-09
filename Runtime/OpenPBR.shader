@@ -29,7 +29,13 @@ Shader "ByKush/OpenPBR Realtime"
  _MetallicGlossMap("Metalness (R), legacy smoothness (A)", 2D) = "white" {}
  _MetalMapWeight("Use Metalness Map", Range(0,1)) = 0
  _Roughness("Specular Roughness", Range(0,1)) = 0.5
- _RoughnessMap("Roughness (R)", 2D) = "white" {}
+ _RoughnessMap("Roughness", 2D) = "white" {}
+ [Enum(R,0,G,1,B,2,A,3)] _RoughnessChannel("Roughness Channel", Float) = 0
+ [Toggle] _RoughnessInvert("Invert Roughness (Smoothness Input)", Float) = 0
+ [Enum(R,0,G,1,B,2,A,3)] _MetalnessChannel("Metalness Channel", Float) = 0
+ [Enum(R,0,G,1,B,2,A,3)] _OcclusionChannel("Occlusion Channel", Float) = 1
+ [Toggle] _SpecularAA("Normal Variance Specular AA", Float) = 0
+ [Enum(Off,0,Roughness,1,Reflectance,2,Occlusion,3,TangentNormal,4)] _SurfaceDebug("Material Debug", Float) = 0
  [Enum(RoughnessR,1,MetallicAlphaSmoothness,2,BaseAlphaSmoothness,3)] _RoughnessSource("Roughness Source", Float) = 0
  _SpecularIOR("Specular IOR", Range(1,2.5)) = 1.5
  _SpecularWeight("Specular Weight", Range(0,1)) = 1
@@ -84,7 +90,7 @@ Shader "ByKush/OpenPBR Realtime"
  #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
  #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
  #include "OpenPBRSurface.hlsl"
- half4 Frag(Varyings i):SV_Target { SurfaceData s; InputData d; BuildSurface(i,s,d); half4 c=UniversalFragmentPBR(d,s); c.rgb=MixFog(c.rgb,d.fogCoord); return c; }
+ half4 Frag(Varyings i):SV_Target { SurfaceData s; InputData d; BuildSurface(i,s,d); if(_SurfaceDebug>0.5) return half4(OpenPBRDebugColor(s),1); half4 c=UniversalFragmentPBR(d,s); c.rgb=MixFog(c.rgb,d.fogCoord); return c; }
  ENDHLSL
  }
  Pass
@@ -123,6 +129,12 @@ Shader "ByKush/OpenPBR Realtime"
  #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferOutput.hlsl"
  #include "OpenPBRSurface.hlsl"
  GBufferFragOutput FragGBuffer(Varyings i) { SurfaceData s; InputData d; BuildSurface(i,s,d);
+ if (_SurfaceDebug>0.5) {
+    half3 debugColor=OpenPBRDebugColor(s);
+    SurfaceData unlit=(SurfaceData)0; unlit.alpha=1;
+    BRDFData debugBRDF; InitializeBRDFData(unlit,debugBRDF);
+    return PackGBuffersBRDFData(debugBRDF,d,s.smoothness,debugColor,0);
+ }
  BRDFData brdf; InitializeBRDFData(s,brdf);
  Light mainLight=GetMainLight(d.shadowCoord,d.positionWS,d.shadowMask);
  MixRealtimeAndBakedGI(mainLight,d.normalWS,d.bakedGI,d.shadowMask);
@@ -131,7 +143,50 @@ Shader "ByKush/OpenPBR Realtime"
  }
  ENDHLSL
  }
- UsePass "Universal Render Pipeline/Lit/ShadowCaster"
+ Pass
+ {
+ Name "ShadowCaster" Tags { "LightMode"="ShadowCaster" }
+ Cull [_Cull] ZWrite On ZTest LEqual ColorMask 0
+ HLSLPROGRAM
+ #pragma target 4.5
+ #pragma vertex ShadowVert
+ #pragma fragment ShadowFrag
+ #pragma shader_feature_local_fragment _ALPHATEST_ON
+ #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+ #pragma multi_compile_instancing
+ #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+ #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+ #include "OpenPBRSurface.hlsl"
+ float3 _LightDirection;
+ float3 _LightPosition;
+ struct ShadowVaryings { float4 positionCS:SV_POSITION; float2 uv:TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+ ShadowVaryings ShadowVert(Attributes v) {
+    ShadowVaryings o=(ShadowVaryings)0;
+    UNITY_SETUP_INSTANCE_ID(v); UNITY_TRANSFER_INSTANCE_ID(v,o);
+    float3 p=TransformObjectToWorld(v.positionOS.xyz);
+    float3 n=TransformObjectToWorldNormal(v.normalOS);
+    #if defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
+    float3 l=normalize(_LightPosition-p);
+    #else
+    float3 l=_LightDirection;
+    #endif
+    o.positionCS=TransformWorldToHClip(ApplyShadowBias(p,n,l));
+    #if UNITY_REVERSED_Z
+    o.positionCS.z=min(o.positionCS.z,o.positionCS.w*UNITY_NEAR_CLIP_VALUE);
+    #else
+    o.positionCS.z=max(o.positionCS.z,o.positionCS.w*UNITY_NEAR_CLIP_VALUE);
+    #endif
+    o.uv=v.uv; return o;
+ }
+ half4 ShadowFrag(ShadowVaryings i):SV_Target {
+    UNITY_SETUP_INSTANCE_ID(i);
+    #if defined(_ALPHATEST_ON)
+    clip((_BaseActive>0.5?SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,TRANSFORM_TEX(i.uv,_BaseMap)).a:1)*_BaseColor.a-_Cutoff);
+    #endif
+    return 0;
+ }
+ ENDHLSL
+ }
  Pass
  {
  Name "DepthOnly" Tags { "LightMode"="DepthOnly" }
