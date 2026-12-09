@@ -238,7 +238,50 @@ Shader "ByKush/OpenPBR Realtime"
  }
  ENDHLSL
  }
- UsePass "Universal Render Pipeline/Lit/Meta"
+ Pass
+ {
+ Name "Meta" Tags { "LightMode"="Meta" }
+ Cull Off
+ HLSLPROGRAM
+ #pragma target 4.5
+ #pragma vertex OpenPBRMetaVert
+ #pragma fragment OpenPBRMetaFrag
+ #pragma shader_feature_local_fragment _ALPHATEST_ON
+ #pragma shader_feature_local_fragment _OPENPBR_PACKED
+ #pragma shader_feature EDITOR_VISUALIZATION
+ #define _SPECULAR_SETUP 1
+ #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+ #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+ #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/MetaInput.hlsl"
+ #include "OpenPBRSurface.hlsl"
+ struct MetaAttributes { float4 positionOS:POSITION; float2 uv:TEXCOORD0; float2 uv1:TEXCOORD1; float2 uv2:TEXCOORD2; };
+ struct MetaVaryings { float4 positionCS:SV_POSITION; float2 uv:TEXCOORD0;
+ #ifdef EDITOR_VISUALIZATION
+ float2 VizUV:TEXCOORD1; float4 LightCoord:TEXCOORD2;
+ #endif
+ };
+ MetaVaryings OpenPBRMetaVert(MetaAttributes v) {
+   MetaVaryings o=(MetaVaryings)0;
+   o.positionCS=UnityMetaVertexPosition(v.positionOS.xyz,v.uv1,v.uv2);
+   o.uv=v.uv;
+   #ifdef EDITOR_VISUALIZATION
+   UnityEditorVizData(v.positionOS.xyz,v.uv,v.uv1,v.uv2,o.VizUV,o.LightCoord);
+   #endif
+   return o;
+ }
+ half4 OpenPBRMetaFrag(MetaVaryings i):SV_Target {
+   SurfaceData s; EvaluateSurface(i.uv,s);
+   BRDFData brdf; InitializeBRDFData(s,brdf);
+   MetaInput m=(MetaInput)0;
+   m.Albedo=brdf.diffuse+brdf.specular*brdf.roughness*0.5;
+   m.Emission=s.emission;
+   #ifdef EDITOR_VISUALIZATION
+   m.VizUV=i.VizUV; m.LightCoord=i.LightCoord;
+   #endif
+   return MetaFragment(m);
+ }
+ ENDHLSL
+ }
  }
  FallBack Off
  CustomEditor "ByKush.OpenPBRInspector"
