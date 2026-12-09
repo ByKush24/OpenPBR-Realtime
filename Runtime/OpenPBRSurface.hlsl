@@ -12,6 +12,8 @@
  half _Metallic, _MetalMapWeight, _Roughness, _RoughnessSource, _SpecularIOR, _SpecularWeight, _BumpScale, _OcclusionStrength, _ClearCoatMask, _CoatRoughness, _Cutoff;
  half _BaseActive,_MetalActive,_RoughActive,_NormalActive,_AOActive,_EmissionActive;
  half _PackedAO,_PackedRough,_PackedMetal,_PackedAOInvert,_PackedRoughInvert,_PackedMetalInvert;
+ half _RoughnessChannel, _RoughnessInvert, _MetalnessChannel, _OcclusionChannel, _SpecularAA, _SurfaceDebug;
+
  CBUFFER_END
  half PackedChannel(half4 v,half c,half inv){half x=c<0.5?v.r:c<1.5?v.g:c<2.5?v.b:v.a;return lerp(x,1-x,inv);}
  struct Attributes { float4 positionOS:POSITION; float3 normalOS:NORMAL; float4 tangentOS:TANGENT; float2 uv:TEXCOORD0; float2 lightmapUV:TEXCOORD1; UNITY_VERTEX_INPUT_INSTANCE_ID };
@@ -28,12 +30,21 @@
  r=_RoughActive>0.5?PackedChannel(packed,_PackedRough,_PackedRoughInvert):_Roughness;
  ao=_AOActive>0.5?lerp(1,PackedChannel(packed,_PackedAO,_PackedAOInvert),_OcclusionStrength):1;
  #else
- half4 metalTex=half4(1,1,1,1); if(_MetalActive>0.5 || (_RoughActive>0.5 && _RoughnessSource>1.5 && _RoughnessSource<2.5)) metalTex=SAMPLE_TEXTURE2D(_MetallicGlossMap,sampler_MetallicGlossMap,TRANSFORM_TEX(i.uv,_MetallicGlossMap)); m=saturate(_MetalActive>0.5 ? metalTex.r : _Metallic); r=_Roughness; if(_RoughActive>0.5) { if(_RoughnessSource>2.5) r=1-SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,TRANSFORM_TEX(i.uv,_BaseMap)).a*(1-_Roughness); else if(_RoughnessSource>1.5) r=1-metalTex.a*(1-_Roughness); else r=SAMPLE_TEXTURE2D(_RoughnessMap,sampler_RoughnessMap,TRANSFORM_TEX(i.uv,_RoughnessMap)).r; }
- ao=_AOActive>0.5 ? lerp(1,SAMPLE_TEXTURE2D(_OcclusionMap,sampler_OcclusionMap,TRANSFORM_TEX(i.uv,_OcclusionMap)).g,_OcclusionStrength) : 1;
+ half4 metalTex=half4(1,1,1,1); if(_MetalActive>0.5 || (_RoughActive>0.5 && _RoughnessSource>1.5 && _RoughnessSource<2.5)) metalTex=SAMPLE_TEXTURE2D(_MetallicGlossMap,sampler_MetallicGlossMap,TRANSFORM_TEX(i.uv,_MetallicGlossMap)); m=saturate(_MetalActive>0.5 ? PackedChannel(metalTex,_MetalnessChannel,0) : _Metallic); r=_Roughness; if(_RoughActive>0.5) { if(_RoughnessSource>2.5) r=1-SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,TRANSFORM_TEX(i.uv,_BaseMap)).a*(1-_Roughness); else if(_RoughnessSource>1.5) r=1-metalTex.a*(1-_Roughness); else r=PackedChannel(SAMPLE_TEXTURE2D(_RoughnessMap,sampler_RoughnessMap,TRANSFORM_TEX(i.uv,_RoughnessMap)),_RoughnessChannel,_RoughnessInvert); }
+ ao=_AOActive>0.5 ? lerp(1,PackedChannel(SAMPLE_TEXTURE2D(_OcclusionMap,sampler_OcclusionMap,TRANSFORM_TEX(i.uv,_OcclusionMap)),_OcclusionChannel,0),_OcclusionStrength) : 1;
  #endif
  m=saturate(m); r=saturate(r); ao=saturate(ao); half f=(_SpecularIOR-1)/(_SpecularIOR+1); half f0=f*f*saturate(_SpecularWeight);
  s=(SurfaceData)0; s.albedo=base.rgb*(1-m); s.specular=lerp(f0.xxx,base.rgb,m); s.smoothness=1-r; s.normalTS=_NormalActive>0.5 ? UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap,sampler_BumpMap,TRANSFORM_TEX(i.uv,_BumpMap)),_BumpScale) : half3(0,0,1); s.occlusion=ao; s.emission=(_EmissionActive>0.5 ? SAMPLE_TEXTURE2D(_EmissionMap,sampler_EmissionMap,TRANSFORM_TEX(i.uv,_EmissionMap)).rgb : half3(1,1,1))*_EmissionColor.rgb; s.alpha=1; s.clearCoatMask=_ClearCoatMask; s.clearCoatSmoothness=1-_CoatRoughness;
  d=(InputData)0; d.positionWS=i.positionWS; d.positionCS=i.positionCS; half3 n=normalize(i.normalWS); half3 t=normalize(i.tangentWS.xyz); d.normalWS=NormalizeNormalPerPixel(TransformTangentToWorld(s.normalTS,half3x3(t,cross(n,t)*i.tangentWS.w,n))); d.viewDirectionWS=GetWorldSpaceNormalizeViewDir(i.positionWS);
+ // Normal variance broadens the GGX lobe only when explicitly enabled.
+ // Authored perceptual roughness remains the lower bound.
+ if (_SpecularAA > 0.5) {
+     float3 dx=ddx((float3)d.normalWS), dy=ddy((float3)d.normalWS);
+     float variance=min(0.25,0.125*(dot(dx,dx)+dot(dy,dy)));
+     float alpha=(float)r*r;
+     s.smoothness=1-sqrt(sqrt(saturate(alpha*alpha+variance)));
+ }
+
  #if defined(_MAIN_LIGHT_SHADOWS_SCREEN)
  d.shadowCoord=ComputeScreenPos(TransformWorldToHClip(i.positionWS));
  #else
@@ -41,4 +52,11 @@
  #endif
  d.fogCoord=i.fogVertex.x; d.vertexLighting=i.fogVertex.yzw; d.bakedGI=SAMPLE_GI(i.lightmapUV,i.vertexSH,d.normalWS); d.normalizedScreenSpaceUV=GetNormalizedScreenSpaceUV(i.positionCS); d.shadowMask=SAMPLE_SHADOWMASK(i.lightmapUV); }
 
+ half3 OpenPBRDebugColor(SurfaceData s)
+ {
+    if(_SurfaceDebug<1.5) return (1-s.smoothness).xxx;
+    if(_SurfaceDebug<2.5) return s.specular;
+    if(_SurfaceDebug<3.5) return s.occlusion.xxx;
+    return s.normalTS*0.5+0.5;
+ }
 #endif
