@@ -53,7 +53,7 @@ Shader "ByKush/OpenPBR Realtime"
  }
  SubShader
  {
- Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry" }
+ Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry" "UniversalMaterialType"="Lit" }
  Pass
  {
  Name "ForwardLit" Tags { "LightMode"="UniversalForward" }
