@@ -147,7 +147,7 @@ Shader "ByKush/OpenPBR Realtime"
  #include "OpenPBRSurface.hlsl"
  half4 DepthFrag(Varyings i):SV_Target { UNITY_SETUP_INSTANCE_ID(i);
  #if defined(_ALPHATEST_ON)
- half alpha=(_BaseActive>0.5?SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv).a:1)*_BaseColor.a;
+ half alpha=(_BaseActive>0.5?SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,TRANSFORM_TEX(i.uv,_BaseMap)).a:1)*_BaseColor.a;
  clip(alpha-_Cutoff);
  #endif
  return i.positionCS.z;
@@ -170,10 +170,10 @@ Shader "ByKush/OpenPBR Realtime"
  #include "OpenPBRSurface.hlsl"
  half4 NormalFrag(Varyings i):SV_Target { UNITY_SETUP_INSTANCE_ID(i);
  #if defined(_ALPHATEST_ON)
- clip((_BaseActive>0.5?SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv).a:1)*_BaseColor.a-_Cutoff);
+ clip((_BaseActive>0.5?SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,TRANSFORM_TEX(i.uv,_BaseMap)).a:1)*_BaseColor.a-_Cutoff);
  #endif
  half3 n=normalize(i.normalWS); half3 t=normalize(i.tangentWS.xyz);
- half3 ts=_NormalActive>0.5?UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap,sampler_BumpMap,i.uv),_BumpScale):half3(0,0,1);
+ half3 ts=_NormalActive>0.5?UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap,sampler_BumpMap,TRANSFORM_TEX(i.uv,_BumpMap)),_BumpScale):half3(0,0,1);
  n=NormalizeNormalPerPixel(TransformTangentToWorld(ts,half3x3(t,cross(n,t)*i.tangentWS.w,n)));
  #if defined(_GBUFFER_NORMALS_OCT)
  return half4(PackFloat2To888(saturate(PackNormalOctQuadEncode(n)*0.5+0.5)),0);
