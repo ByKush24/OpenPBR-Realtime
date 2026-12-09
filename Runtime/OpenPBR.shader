@@ -113,7 +113,7 @@ Shader "ByKush/OpenPBR Realtime"
  ao=_AOActive>0.5 ? lerp(1,SAMPLE_TEXTURE2D(_OcclusionMap,sampler_OcclusionMap,i.uv).g,_OcclusionStrength) : 1;
  #endif
  half f=(_SpecularIOR-1)/(_SpecularIOR+1); half f0=f*f*_SpecularWeight;
- s=(SurfaceData)0; s.albedo=base.rgb*(1-m); s.specular=lerp(f0.xxx,base.rgb,m); s.smoothness=1-clamp(r,0.045,1); s.normalTS=_NormalActive>0.5 ? UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap,sampler_BumpMap,i.uv),_BumpScale) : half3(0,0,1); s.occlusion=ao; s.emission=(_EmissionActive>0.5 ? SAMPLE_TEXTURE2D(_EmissionMap,sampler_EmissionMap,i.uv).rgb : half3(1,1,1))*_EmissionColor.rgb; s.alpha=1; s.clearCoatMask=_ClearCoatMask; s.clearCoatSmoothness=1-_CoatRoughness;
+ s=(SurfaceData)0; s.albedo=base.rgb*(1-m)*(1-f0)/max(0.001h,1-max(max(lerp(f0.xxx,base.rgb,m).r,lerp(f0.xxx,base.rgb,m).g),lerp(f0.xxx,base.rgb,m).b)); s.specular=lerp(f0.xxx,base.rgb,m); s.smoothness=1-clamp(r,0.045,1); s.normalTS=_NormalActive>0.5 ? UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap,sampler_BumpMap,i.uv),_BumpScale) : half3(0,0,1); s.occlusion=ao; s.emission=(_EmissionActive>0.5 ? SAMPLE_TEXTURE2D(_EmissionMap,sampler_EmissionMap,i.uv).rgb : half3(1,1,1))*_EmissionColor.rgb; s.alpha=1; s.clearCoatMask=_ClearCoatMask; s.clearCoatSmoothness=1-_CoatRoughness;
  d=(InputData)0; d.positionWS=i.positionWS; d.positionCS=i.positionCS; half3 n=normalize(i.normalWS); half3 t=normalize(i.tangentWS.xyz); d.normalWS=NormalizeNormalPerPixel(TransformTangentToWorld(s.normalTS,half3x3(t,cross(n,t)*i.tangentWS.w,n))); d.viewDirectionWS=GetWorldSpaceNormalizeViewDir(i.positionWS);
  #if defined(_MAIN_LIGHT_SHADOWS_SCREEN)
  d.shadowCoord=ComputeScreenPos(TransformWorldToHClip(i.positionWS));
@@ -189,7 +189,7 @@ Shader "ByKush/OpenPBR Realtime"
  ao=_AOActive>0.5 ? lerp(1,SAMPLE_TEXTURE2D(_OcclusionMap,sampler_OcclusionMap,i.uv).g,_OcclusionStrength) : 1;
  #endif
  half f=(_SpecularIOR-1)/(_SpecularIOR+1); half f0=f*f*_SpecularWeight;
- s=(SurfaceData)0; s.albedo=base.rgb*(1-m); s.specular=lerp(f0.xxx,base.rgb,m); s.smoothness=1-clamp(r,0.045,1); s.normalTS=_NormalActive>0.5 ? UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap,sampler_BumpMap,i.uv),_BumpScale) : half3(0,0,1); s.occlusion=ao; s.emission=(_EmissionActive>0.5 ? SAMPLE_TEXTURE2D(_EmissionMap,sampler_EmissionMap,i.uv).rgb : half3(1,1,1))*_EmissionColor.rgb; s.alpha=1; s.clearCoatMask=_ClearCoatMask; s.clearCoatSmoothness=1-_CoatRoughness;
+ s=(SurfaceData)0; s.albedo=base.rgb*(1-m)*(1-f0)/max(0.001h,1-max(max(lerp(f0.xxx,base.rgb,m).r,lerp(f0.xxx,base.rgb,m).g),lerp(f0.xxx,base.rgb,m).b)); s.specular=lerp(f0.xxx,base.rgb,m); s.smoothness=1-clamp(r,0.045,1); s.normalTS=_NormalActive>0.5 ? UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap,sampler_BumpMap,i.uv),_BumpScale) : half3(0,0,1); s.occlusion=ao; s.emission=(_EmissionActive>0.5 ? SAMPLE_TEXTURE2D(_EmissionMap,sampler_EmissionMap,i.uv).rgb : half3(1,1,1))*_EmissionColor.rgb; s.alpha=1; s.clearCoatMask=_ClearCoatMask; s.clearCoatSmoothness=1-_CoatRoughness;
  d=(InputData)0; d.positionWS=i.positionWS; d.positionCS=i.positionCS; half3 n=normalize(i.normalWS); half3 t=normalize(i.tangentWS.xyz); d.normalWS=NormalizeNormalPerPixel(TransformTangentToWorld(s.normalTS,half3x3(t,cross(n,t)*i.tangentWS.w,n))); d.viewDirectionWS=GetWorldSpaceNormalizeViewDir(i.positionWS);
  #if defined(_MAIN_LIGHT_SHADOWS_SCREEN)
  d.shadowCoord=ComputeScreenPos(TransformWorldToHClip(i.positionWS));
