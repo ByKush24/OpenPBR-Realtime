@@ -9,10 +9,10 @@ public class OpenPBRInspector : ShaderGUI {
  static readonly bool[] fold={true,true,true,true,true,true};
  static bool Has(Material m,string p){var t=m.GetTexture(p);return t && !string.IsNullOrEmpty(AssetDatabase.GetAssetPath(t));}
  public static void Sync(Material m){
- if(m.GetFloat("_MapSchema")<.5f){if(m.GetFloat("_RoughnessSource")<.5f)m.SetFloat("_RoughnessSource",1);m.SetFloat("_MapSchema",1);}
+ if(m.GetFloat("_MapSchema")<.5f){if(m.GetFloat("_RoughnessSource")<.5f){m.SetFloat("_RoughnessSource",1);if(!Has(m,"_RoughnessMap") && m.GetFloat("_RoughMode")==0)m.SetFloat("_RoughMode",2);}m.SetFloat("_MapSchema",1);}
  bool packed=m.GetFloat("_PackingMode")>.5f; if(packed)m.EnableKeyword("_OPENPBR_PACKED");else m.DisableKeyword("_OPENPBR_PACKED"); if(m.GetFloat("_PackingMode")==1){m.SetFloat("_PackedAO",0);m.SetFloat("_PackedRough",1);m.SetFloat("_PackedMetal",2);m.SetFloat("_PackedAOInvert",0);m.SetFloat("_PackedRoughInvert",0);m.SetFloat("_PackedMetalInvert",0);}
  for(int i=0;i<groups.Length;i++){string map=maps[i];if(i==2){float src=m.GetFloat("_RoughnessSource");if(src>2.5f)map="_BaseMap";else if(src>1.5f)map="_MetallicGlossMap";}if(packed&&(i==1||i==2||i==4))map="_PackedMap";float mode=m.GetFloat("_"+groups[i]+"Mode");m.SetFloat("_"+groups[i]+"Active",mode==1||(mode==0&&Has(m,map))?1:0);}
- bool clip=m.GetFloat("_AlphaClip")>.5f;if(clip)m.EnableKeyword("_ALPHATEST_ON");else m.DisableKeyword("_ALPHATEST_ON");m.renderQueue=clip?2450:2000;m.SetOverrideTag("RenderType",clip?"TransparentCutout":"Opaque");if(m.GetFloat("_NormalActive")>.5f)m.EnableKeyword("_NORMALMAP");else m.DisableKeyword("_NORMALMAP");
+ m.SetShaderPassEnabled("GBuffer",true); m.SetShaderPassEnabled("ForwardLit",true); bool clip=m.GetFloat("_AlphaClip")>.5f;if(clip)m.EnableKeyword("_ALPHATEST_ON");else m.DisableKeyword("_ALPHATEST_ON");m.renderQueue=clip?2450:2000;m.SetOverrideTag("RenderType",clip?"TransparentCutout":"Opaque");if(m.GetFloat("_NormalActive")>.5f)m.EnableKeyword("_NORMALMAP");else m.DisableKeyword("_NORMALMAP");
  }
  public override void ValidateMaterial(Material m){Sync(m);}
  public override void OnGUI(MaterialEditor editor,MaterialProperty[] props){
