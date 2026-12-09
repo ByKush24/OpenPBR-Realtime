@@ -32,3 +32,14 @@ Choose Separate textures, ORM (glTF: R occlusion, G roughness, B metalness), or 
 Shared forward/deferred surface evaluation; native depth and depth-normal passes; legacy scalar roughness migration; deferred Lit classification. Clear coat is forward-only in effect; shadow and meta passes still use URP Lit.
 
 Target: Unity 6000.6 / URP 17.6. Runtime compilation and visual validation pending. Install both packages separately via their Git URLs for integrated use.
+
+
+## 0.3.0 material fidelity
+- Separate maps expose RGBA channel selection (and roughness inversion for smoothness inputs). Defaults remain R metallic, R roughness, G AO.
+- Independent texture UV transforms, scalar fallbacks, optional normal-variance specular antialiasing, linear data-map import warnings.
+- Material Debug exposes resolved roughness, F0, occlusion and tangent-space normal before lighting; disable it for normal rendering.
+- Native ShadowCaster and Meta passes use the same surface map activation and UV conventions as forward/deferred. Clear coat remains forward-only under stock URP deferred.
+- Tools > OpenPBR > Create Material Validation Grid creates twelve scalar reference materials and a linear RGBA texture-ramp test in the active scene. It writes assets into a uniquely named Assets/OpenPBRValidation folder.
+- Copy/in-place conversion and material naming from previous revisions are preserved.
+
+The package remains OpenPBR-inspired, using native URP direct/deferred lighting rather than a full OpenPBR layered BSDF. Unity shader compilation and visual tests for 0.3.0 are pending.
