@@ -70,7 +70,7 @@ Shader "ByKush/OpenPBR Realtime"
  #pragma multi_compile_fragment _ _SHADOWS_SOFT
  #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
  #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
- #pragma multi_compile _ _FORWARD_PLUS _CLUSTER_LIGHT_LOOP
+ #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
  #pragma multi_compile _ LIGHTMAP_ON
  #pragma multi_compile _ DIRLIGHTMAP_COMBINED
  #pragma multi_compile _ LIGHTMAP_SHADOW_MIXING
@@ -146,7 +146,7 @@ Shader "ByKush/OpenPBR Realtime"
  #pragma multi_compile_fragment _ _SHADOWS_SOFT
  #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
  #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
- #pragma multi_compile _ _FORWARD_PLUS _CLUSTER_LIGHT_LOOP
+ #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
  #pragma multi_compile _ LIGHTMAP_ON
  #pragma multi_compile _ DIRLIGHTMAP_COMBINED
  #pragma multi_compile _ LIGHTMAP_SHADOW_MIXING
@@ -200,9 +200,9 @@ Shader "ByKush/OpenPBR Realtime"
  GBufferFragOutput FragGBuffer(Varyings i) { SurfaceData s; InputData d; BuildSurface(i,s,d);
  BRDFData brdf; InitializeBRDFData(s,brdf);
  Light mainLight=GetMainLight(d.shadowCoord,d.positionWS,d.shadowMask);
- MixRealtimeAndBakedGI(mainLight,d.normalWS,d.bakedGI);
- half3 gi=GlobalIllumination(brdf,d.bakedGI,s.occlusion,d.positionWS,d.normalWS,d.viewDirectionWS);
- return PackGBuffersBRDFData(brdf,d,s.smoothness,s.emission+gi,s.occlusion,true,true,true);
+ MixRealtimeAndBakedGI(mainLight,d.normalWS,d.bakedGI,d.shadowMask);
+ half3 gi=GlobalIllumination(brdf,(BRDFData)0,0,d.bakedGI,s.occlusion,d.positionWS,d.normalWS,d.viewDirectionWS,d.normalizedScreenSpaceUV);
+ return PackGBuffersBRDFData(brdf,d,s.smoothness,s.emission+gi,s.occlusion);
  }
  ENDHLSL
  }
