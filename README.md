@@ -20,3 +20,10 @@ Visible credit is appreciated, not mandatory. See NOTICE and LICENSE.
 
 ## v0.1.2: packed surface maps
 Choose Separate textures, ORM (glTF: R occlusion, G roughness, B metalness), or Custom packed in the material inspector. Custom supports RGBA channel selection and independent inversion (including smoothness to roughness). Disable sRGB on packed textures. Existing per-property Auto/Enabled/Disabled modes remain available. The packed shader variant uses one surface-map sample in place of separate metalness, roughness and occlusion samples. Existing materials default to separate textures. Editor texture packing tool is not included yet. Runtime keyword and map activation must be set explicitly; auxiliary passes and Unity compilation remain unverified.
+
+
+## 0.2.0 integration preview
+
+Shared forward/deferred surface evaluation; native depth and depth-normal passes; legacy scalar roughness migration; deferred Lit classification. Clear coat is forward-only in effect; shadow and meta passes still use URP Lit.
+
+Target: Unity 6000.6 / URP 17.6. Runtime compilation and visual validation pending. Install both packages separately via their Git URLs for integrated use.
