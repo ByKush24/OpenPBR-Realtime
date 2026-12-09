@@ -1,0 +1,7 @@
+{
+  "name": "ByKush.OpenPBR.Editor",
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": true
+}
