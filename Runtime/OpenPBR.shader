@@ -44,6 +44,7 @@ Shader "ByKush/OpenPBR Realtime"
  [Toggle(_ALPHATEST_ON)] _AlphaClip("Alpha Clip", Float) = 0
  _Cutoff("Alpha Cutoff", Range(0,1)) = 0.5
  [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull", Float) = 2
+ [ToggleOff(_RECEIVE_SHADOWS_OFF)] _ReceiveShadows("Receive Shadows", Float) = 1
  [HideInInspector] _Surface("Surface", Float) = 0
  [HideInInspector] _Smoothness("Legacy Smoothness", Float) = 0.5
  [HideInInspector] _SmoothnessTextureChannel("Legacy Channel", Float) = 0
@@ -64,6 +65,7 @@ Shader "ByKush/OpenPBR Realtime"
  #pragma fragment Frag
  #pragma shader_feature_local_fragment _ALPHATEST_ON
  #pragma shader_feature_local_fragment _OPENPBR_PACKED
+ #pragma shader_feature_local _RECEIVE_SHADOWS_OFF
  #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
  #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
  #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
@@ -101,6 +103,7 @@ Shader "ByKush/OpenPBR Realtime"
  #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferOutputFormat.hlsl"
  #pragma shader_feature_local_fragment _ALPHATEST_ON
  #pragma shader_feature_local_fragment _OPENPBR_PACKED
+ #pragma shader_feature_local _RECEIVE_SHADOWS_OFF
  #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
  #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
  #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
