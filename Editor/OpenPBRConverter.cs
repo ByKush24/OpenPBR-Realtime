@@ -29,15 +29,194 @@ public class OpenPBRInspector : ShaderGUI {
  foreach(string field in new[]{"_ClearCoatMask","_CoatRoughness","_AlphaClip","_Cutoff","_Cull"}){var prop=FindProperty(field,props);editor.ShaderProperty(prop,prop.displayName);}editor.EnableInstancingField();editor.DoubleSidedGIField();foreach(var obj in editor.targets)Sync((Material)obj);
  }
 }
-public static class OpenPBRConverter {
- [MenuItem("Tools/OpenPBR/Refresh All Material Map Modes")]
- static void Refresh(){foreach(string id in AssetDatabase.FindAssets("t:Material",new[]{"Assets"})){var m=AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(id));if(m && m.shader.name=="ByKush/OpenPBR Realtime"){Undo.RecordObject(m,"Refresh OpenPBR Maps");OpenPBRInspector.Sync(m);EditorUtility.SetDirty(m);}}AssetDatabase.SaveAssets();}
+public static class OpenPBRConverter
+{
+    private const string ShaderName = "ByKush/OpenPBR Realtime";
 
- static string Find(Material m, params string[] names) {foreach(string n in names)if(m.HasProperty(n))return n;return null;}
- static float F(Material m,float fallback,params string[] names){var n=Find(m,names);return n==null?fallback:m.GetFloat(n);}
- static void Tex(Material a,Material b,string dst,params string[] names){var n=Find(a,names);if(n!=null && a.GetTexture(n)!=null)b.SetTexture(dst,a.GetTexture(n));}
- static void Col(Material a,Material b,string dst,params string[] names){var n=Find(a,names);if(n!=null)b.SetColor(dst,a.GetColor(n));}
- [MenuItem("Tools/OpenPBR/Convert Selected Materials (Copies)")]
- static void Convert(){var shader=Shader.Find("ByKush/OpenPBR Realtime");if(!shader){Debug.LogError("OpenPBR shader missing");return;}int count=0;foreach(var a in Selection.GetFiltered<Material>(SelectionMode.DeepAssets)){string sn=a.shader.name;bool urp=sn=="Universal Render Pipeline/Lit";bool aut=sn.ToLowerInvariant().Contains("autodesk")||sn.ToLowerInvariant().Contains("interactive");if(!urp&&!aut)continue;if(F(a,0,"_Surface","_Mode")>0.5f){Debug.LogWarning("Skipped non-opaque material: "+a.name);continue;}if(urp&&F(a,1,"_WorkflowMode")<0.5f){Debug.LogWarning("Skipped specular workflow: "+a.name);continue;}var b=new Material(shader);Col(a,b,"_BaseColor","_BaseColor","_Color");Tex(a,b,"_BaseMap","_BaseMap","_MainTex");var baseProp=Find(a,"_BaseMap","_MainTex");if(baseProp!=null){b.SetTextureScale("_BaseMap",a.GetTextureScale(baseProp));b.SetTextureOffset("_BaseMap",a.GetTextureOffset(baseProp));}Tex(a,b,"_BumpMap","_BumpMap","_NormalMap");b.SetFloat("_BumpScale",F(a,1,"_BumpScale"));Tex(a,b,"_OcclusionMap","_OcclusionMap","_AOMap");b.SetFloat("_OcclusionStrength",F(a,1,"_OcclusionStrength"));Tex(a,b,"_EmissionMap","_EmissionMap");Col(a,b,"_EmissionColor","_EmissionColor");if(!a.IsKeywordEnabled("_EMISSION")&&urp)b.SetColor("_EmissionColor",Color.black);var metal=Find(a,"_MetallicGlossMap","_MetallicMap","_MetalnessMap");bool mapped=metal!=null&&a.GetTexture(metal)!=null&&(!urp||a.IsKeywordEnabled("_METALLICSPECGLOSSMAP"));if(mapped){b.SetTexture("_MetallicGlossMap",a.GetTexture(metal));b.SetFloat("_MetalMapWeight",1);}b.SetFloat("_Metallic",mapped&&urp?1:F(a,0,"_Metallic","_Metalness"));if(urp){b.SetFloat("_Roughness",1-F(a,.5f,"_Smoothness"));bool baseAlpha=F(a,0,"_SmoothnessTextureChannel")>.5f; b.SetFloat("_RoughnessSource",baseAlpha?3:mapped?2:1); b.SetFloat("_RoughMode",baseAlpha||mapped?1:2); b.SetFloat("_MetalMode",mapped?1:2);}else{b.SetFloat("_Roughness",F(a,.5f,"_Roughness"));var rough=Find(a,"_RoughnessMap","_RoughnessTex");if(rough!=null&&a.GetTexture(rough)!=null){b.SetTexture("_RoughnessMap",a.GetTexture(rough));b.SetFloat("_RoughnessSource",1);}Debug.LogWarning("Autodesk mapping is heuristic; verify texture channels and scalar values: "+a.name);}b.SetFloat("_Cull",F(a,2,"_Cull"));bool clip=F(a,0,"_AlphaClip")>.5f||a.IsKeywordEnabled("_ALPHATEST_ON");b.SetFloat("_AlphaClip",clip?1:0);b.SetFloat("_Cutoff",F(a,.5f,"_Cutoff"));if(clip){b.EnableKeyword("_ALPHATEST_ON");b.renderQueue=2450;b.SetOverrideTag("RenderType","TransparentCutout");}if(b.GetTexture("_BumpMap"))b.EnableKeyword("_NORMALMAP");string path=AssetDatabase.GetAssetPath(a);string dir=path.StartsWith("Assets/")?Path.GetDirectoryName(path):"Assets";OpenPBRInspector.Sync(b);AssetDatabase.CreateAsset(b,AssetDatabase.GenerateUniqueAssetPath(dir+"/"+a.name+"_OpenPBR.mat"));count++;}AssetDatabase.SaveAssets();Debug.Log("OpenPBR created "+count+" copies. Original materials and renderers unchanged.");}
+    [MenuItem("Tools/OpenPBR/Refresh All Material Map Modes")]
+    static void Refresh()
+    {
+        foreach (string id in AssetDatabase.FindAssets("t:Material", new[]{"Assets"}))
+        {
+            var m = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(id));
+            if (m && m.shader && m.shader.name == ShaderName)
+            {
+                Undo.RecordObject(m, "Refresh OpenPBR Maps");
+                OpenPBRInspector.Sync(m);
+                EditorUtility.SetDirty(m);
+            }
+        }
+        AssetDatabase.SaveAssets();
+    }
+
+    static string ConvertedName(string name)
+    {
+        // Replace complete pipeline name tokens, preserving surrounding separators.
+        string result = System.Text.RegularExpressions.Regex.Replace(name,
+            @"(?<![A-Za-z0-9])(?:HDRP|URP)(?![A-Za-z0-9])",
+            "OpenPBR", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (!System.Text.RegularExpressions.Regex.IsMatch(result,
+            @"(?<![A-Za-z0-9])OpenPBR(?![A-Za-z0-9])",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            result += "_OpenPBR";
+        return result;
+    }
+
+    static string Find(Material m, params string[] names)
+    {
+        foreach (string n in names) if (m.HasProperty(n)) return n;
+        return null;
+    }
+    static float F(Material m, float fallback, params string[] names)
+    {
+        var n = Find(m, names);
+        return n == null ? fallback : m.GetFloat(n);
+    }
+    static void Tex(Material a, Material b, string dst, params string[] names)
+    {
+        var n = Find(a, names);
+        if (n == null || a.GetTexture(n) == null) return;
+        b.SetTexture(dst, a.GetTexture(n));
+        b.SetTextureScale(dst, a.GetTextureScale(n));
+        b.SetTextureOffset(dst, a.GetTextureOffset(n));
+    }
+    static void Col(Material a, Material b, string dst, params string[] names)
+    {
+        var n = Find(a, names);
+        if (n != null) b.SetColor(dst, a.GetColor(n));
+    }
+
+    [MenuItem("Tools/OpenPBR/Convert Selected Materials (Copies)")]
+    static void ConvertCopies() { Convert(false); }
+
+    [MenuItem("Tools/OpenPBR/Convert Selected Materials (In Place)")]
+    static void ConvertInPlace() { Convert(true); }
+
+    static void Convert(bool inPlace)
+    {
+        var shader = Shader.Find(ShaderName);
+        if (!shader) { Debug.LogError("OpenPBR shader missing"); return; }
+        var selected = Selection.GetFiltered<Material>(SelectionMode.DeepAssets);
+        int count = 0, skipped = 0;
+        foreach (var a in selected)
+        {
+            if (!a || !a.shader) { skipped++; continue; }
+            string sn = a.shader.name;
+            if (sn == ShaderName) { skipped++; continue; }
+            bool urp = sn == "Universal Render Pipeline/Lit";
+            bool aut = sn.ToLowerInvariant().Contains("autodesk") || sn.ToLowerInvariant().Contains("interactive");
+            if (!urp && !aut)
+            {
+                Debug.LogWarning("OpenPBR: unsupported source shader " + sn + " on " + a.name);
+                skipped++; continue;
+            }
+            if (F(a,0,"_Surface","_Mode") > 0.5f || (urp && F(a,1,"_WorkflowMode") < 0.5f))
+            {
+                Debug.LogWarning("OpenPBR: skipped unsupported surface or specular workflow: " + a.name);
+                skipped++; continue;
+            }
+            string path = AssetDatabase.GetAssetPath(a);
+            if (inPlace && (!path.StartsWith("Assets/") ||
+                !path.EndsWith(".mat", System.StringComparison.OrdinalIgnoreCase) ||
+                !AssetDatabase.IsMainAsset(a) || !AssetDatabase.IsOpenForEdit(a)))
+            {
+                Debug.LogWarning("OpenPBR: in-place conversion requires a writable standalone .mat asset: " + a.name);
+                skipped++; continue;
+            }
+            string dir = path.StartsWith("Assets/") ? Path.GetDirectoryName(path).Replace('\\','/') : "Assets";
+            string name = ConvertedName(inPlace ? Path.GetFileNameWithoutExtension(path) : a.name);
+            var b = new Material(shader);
+            try
+            {
+                Col(a,b,"_BaseColor","_BaseColor","_Color");
+                Tex(a,b,"_BaseMap","_BaseMap","_MainTex");
+                Tex(a,b,"_BumpMap","_BumpMap","_NormalMap");
+                b.SetFloat("_BumpScale",F(a,1,"_BumpScale"));
+                Tex(a,b,"_OcclusionMap","_OcclusionMap","_AOMap");
+                b.SetFloat("_OcclusionStrength",F(a,1,"_OcclusionStrength"));
+                Tex(a,b,"_EmissionMap","_EmissionMap");
+                Col(a,b,"_EmissionColor","_EmissionColor");
+                if (urp && !a.IsKeywordEnabled("_EMISSION")) b.SetColor("_EmissionColor",Color.black);
+                var metal = Find(a,"_MetallicGlossMap","_MetallicMap","_MetalnessMap");
+                bool mapped = metal != null && a.GetTexture(metal) != null && (!urp || a.IsKeywordEnabled("_METALLICSPECGLOSSMAP"));
+                if (mapped)
+                {
+                    Tex(a,b,"_MetallicGlossMap",metal);
+                    b.SetFloat("_MetalMapWeight",1);
+                }
+                b.SetFloat("_Metallic",mapped && urp ? 1 : F(a,0,"_Metallic","_Metalness"));
+                if (urp)
+                {
+                    b.SetFloat("_Roughness",1-F(a,.5f,"_Smoothness"));
+                    bool baseAlpha = F(a,0,"_SmoothnessTextureChannel") > .5f;
+                    b.SetFloat("_RoughnessSource",baseAlpha?3:mapped?2:1);
+                    b.SetFloat("_RoughMode",baseAlpha||mapped?1:2);
+                    b.SetFloat("_MetalMode",mapped?1:2);
+                    // URP Lit samples its surface maps using the base UV transform.
+                    foreach (string map in new[]{"_MetallicGlossMap","_BumpMap","_OcclusionMap","_EmissionMap"})
+                    {
+                        b.SetTextureScale(map,b.GetTextureScale("_BaseMap"));
+                        b.SetTextureOffset(map,b.GetTextureOffset("_BaseMap"));
+                    }
+                }
+                else
+                {
+                    b.SetFloat("_Roughness",F(a,.5f,"_Roughness"));
+                    var rough = Find(a,"_RoughnessMap","_RoughnessTex");
+                    if (rough != null && a.GetTexture(rough) != null)
+                    {
+                        Tex(a,b,"_RoughnessMap",rough);
+                        b.SetFloat("_RoughnessSource",1);
+                    }
+                    Debug.LogWarning("Autodesk mapping is heuristic; verify texture channels and scalar values: "+a.name);
+                }
+                b.SetFloat("_Cull",F(a,2,"_Cull"));
+                bool clip = F(a,0,"_AlphaClip") > .5f || a.IsKeywordEnabled("_ALPHATEST_ON");
+                b.SetFloat("_AlphaClip",clip?1:0);
+                b.SetFloat("_Cutoff",F(a,.5f,"_Cutoff"));
+                b.SetFloat("_ReceiveShadows",F(a,1,"_ReceiveShadows"));
+                if (b.GetFloat("_ReceiveShadows") < .5f) b.EnableKeyword("_RECEIVE_SHADOWS_OFF");
+                b.enableInstancing = a.enableInstancing;
+                b.doubleSidedGI = a.doubleSidedGI;
+                b.globalIlluminationFlags = a.globalIlluminationFlags;
+                OpenPBRInspector.Sync(b);
+
+                if (inPlace)
+                {
+                    // Rename through AssetDatabase, never delete or recreate the original.
+                    string desiredPath = dir+"/"+name+".mat";
+                    if (desiredPath != path)
+                    {
+                        string destination = AssetDatabase.GenerateUniqueAssetPath(desiredPath);
+                        string error = AssetDatabase.RenameAsset(path,Path.GetFileNameWithoutExtension(destination));
+                        if (!string.IsNullOrEmpty(error))
+                        {
+                            Debug.LogWarning("OpenPBR: rename failed; material unchanged: "+error);
+                            skipped++; continue;
+                        }
+                    }
+                    b.name = a.name;
+                    b.hideFlags = a.hideFlags;
+                    Undo.RegisterCompleteObjectUndo(a,"Convert Material to OpenPBR");
+                    EditorUtility.CopySerialized(b,a);
+                    EditorUtility.SetDirty(a);
+                }
+                else
+                {
+                    string destination = AssetDatabase.GenerateUniqueAssetPath(dir+"/"+name+".mat");
+                    b.name = Path.GetFileNameWithoutExtension(destination);
+                    AssetDatabase.CreateAsset(b,destination);
+                    b = null; // AssetDatabase owns the created material.
+                }
+                count++;
+            }
+            finally
+            {
+                if (b != null) Object.DestroyImmediate(b);
+            }
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log("OpenPBR: "+count+(inPlace?" converted in place":" copies created")+"; "+skipped+" skipped.");
+    }
 }
 }
